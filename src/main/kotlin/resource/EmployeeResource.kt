@@ -3,6 +3,7 @@ package resource
 import model.Employee
 import service.EmployeeService
 import org.slf4j.LoggerFactory
+import java.util.UUID
 import javax.ws.rs.*
 import javax.ws.rs.core.MediaType
 import javax.ws.rs.core.Response
@@ -35,10 +36,10 @@ class EmployeeResource(private val employeeService: EmployeeService) {
         }.also { logger.trace("Exiting createEmployee") }
     }
 
-    // Get employee by ID
+    // Get employee by UUID
     @GET
     @Path("/{id}")
-    fun getEmployee(@PathParam("id") id: Int): Response {
+    fun getEmployee(@PathParam("id") id: UUID): Response {
         val emp = employeeService.getEmployee(id)
         return if (emp != null) Response.ok(emp).build()
         else Response.status(Response.Status.NOT_FOUND).build()
@@ -48,16 +49,10 @@ class EmployeeResource(private val employeeService: EmployeeService) {
     @GET
     fun listEmployees(): List<Employee> = employeeService.listEmployees()
 
-    // Delete employee by ID
-//    @DELETE
-//    @Path("/{id}")
-//    fun deleteEmployee(@PathParam("id") id: Int): Response {
-//        return if (employeeService.deleteEmployee(id)) Response.noContent().build()
-//        else Response.status(Response.Status.NOT_FOUND).build()
-//    }
+    // Delete employee by UUID
     @DELETE
     @Path("/{id}")
-    fun deleteEmployee(@PathParam("id") id: Int): Response {
+    fun deleteEmployee(@PathParam("id") id: UUID): Response {
         return try {
             val deleted = employeeService.deleteEmployee(id)
             if (deleted) {
@@ -73,5 +68,4 @@ class EmployeeResource(private val employeeService: EmployeeService) {
                 .build()
         }
     }
-
 }

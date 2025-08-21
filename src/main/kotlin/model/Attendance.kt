@@ -1,13 +1,12 @@
 package model
+import java.util.UUID
 
 import java.time.LocalDateTime
 
-// smart cast error
 data class Attendance(
-    var empId: Int = 0,
+    var empId: UUID = UUID.randomUUID(), // foreign key to Employee
     var checkIn: LocalDateTime = LocalDateTime.now(),
     var checkOut: LocalDateTime? = null
 ) {
-    var attendanceId: Int = 0
+    var attendanceId: Int = 0 // auto-increment in DB
 }
-// attendanceId matches the primary key attendance_id.

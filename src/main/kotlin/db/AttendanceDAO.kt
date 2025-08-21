@@ -4,7 +4,7 @@ import model.Attendance
 import org.jdbi.v3.core.Jdbi
 import org.jdbi.v3.core.mapper.reflect.BeanMapper
 import java.time.LocalDate
-import java.time.LocalDateTime
+import java.util.UUID
 
 class AttendanceDAO(private val jdbi: Jdbi) {
 
@@ -12,6 +12,7 @@ class AttendanceDAO(private val jdbi: Jdbi) {
         jdbi.registerRowMapper(BeanMapper.factory(Attendance::class.java))
     }
 
+    // Insert check-in, returns auto-increment attendanceId
     fun insertCheckIn(att: Attendance): Int {
         return jdbi.withHandle<Int, Exception> { handle ->
             handle.createUpdate(
@@ -28,6 +29,7 @@ class AttendanceDAO(private val jdbi: Jdbi) {
         }
     }
 
+    // Update check-out
     fun updateCheckOut(att: Attendance): Int {
         return jdbi.withHandle<Int, Exception> { handle ->
             handle.createUpdate(
@@ -43,7 +45,8 @@ class AttendanceDAO(private val jdbi: Jdbi) {
         }
     }
 
-    fun findLatestOpenAttendance(empId: Int): Attendance? {
+    // Find latest open attendance by UUID
+    fun findLatestOpenAttendance(empId: UUID): Attendance? {
         return jdbi.withHandle<Attendance?, Exception> { handle ->
             handle.createQuery(
                 """
@@ -64,7 +67,8 @@ class AttendanceDAO(private val jdbi: Jdbi) {
         }
     }
 
-    fun findByEmployee(empId: Int): List<Attendance> {
+    // All attendance for employee by UUID
+    fun findByEmployee(empId: UUID): List<Attendance> {
         return jdbi.withHandle<List<Attendance>, Exception> { handle ->
             handle.createQuery(
                 """
@@ -82,7 +86,8 @@ class AttendanceDAO(private val jdbi: Jdbi) {
         }
     }
 
-    fun findByEmployeeInRange(empId: Int, from: LocalDate, to: LocalDate): List<Attendance> {
+    // Attendance in date range by UUID
+    fun findByEmployeeInRange(empId: UUID, from: LocalDate, to: LocalDate): List<Attendance> {
         return jdbi.withHandle<List<Attendance>, Exception> { handle ->
             handle.createQuery(
                 """

@@ -6,6 +6,7 @@ import model.Attendance
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.Duration
+import java.util.UUID
 
 class AttendanceService(
     private val employeeDao: EmployeeDAO,
@@ -13,7 +14,7 @@ class AttendanceService(
 ) {
 
     // Check-in
-    fun checkIn(empId: Int, checkIn: LocalDateTime): Attendance {
+    fun checkIn(empId: UUID, checkIn: LocalDateTime): Attendance {
         val employee = employeeDao.findById(empId)
             ?: throw IllegalArgumentException("Employee with id $empId not found")
 
@@ -29,7 +30,7 @@ class AttendanceService(
     }
 
     // Check-out
-    fun checkOut(empId: Int, checkOut: LocalDateTime?): Attendance {
+    fun checkOut(empId: UUID, checkOut: LocalDateTime?): Attendance {
         val employee = employeeDao.findById(empId)
             ?: throw IllegalArgumentException("Employee with id $empId not found")
 
@@ -48,8 +49,7 @@ class AttendanceService(
     }
 
     // Total working hours (all time)
-    fun getTotalWorkingHours(empId: Int): Long {
-        require(empId > 0) { "Invalid employee id" }
+    fun getTotalWorkingHours(empId: UUID): Long {
         val records = attendanceDao.findByEmployee(empId)
         return records.sumOf { record ->
             if (record.checkOut != null) Duration.between(record.checkIn, record.checkOut).toHours()
@@ -58,8 +58,7 @@ class AttendanceService(
     }
 
     // Working hours in date range
-    fun getWorkingHoursInRange(empId: Int, from: LocalDate, to: LocalDate): Long {
-        require(empId > 0) { "Invalid employee id" }
+    fun getWorkingHoursInRange(empId: UUID, from: LocalDate, to: LocalDate): Long {
         require(!from.isAfter(to)) { "From date cannot be after To date" }
         require(!to.isAfter(LocalDate.now())) { "To date cannot be in the future" }
 

@@ -3,6 +3,7 @@ package resource
 import model.Attendance
 import service.AttendanceService
 import java.time.LocalDate
+import java.util.UUID
 import javax.ws.rs.*
 import javax.ws.rs.core.MediaType
 import javax.ws.rs.core.Response
@@ -15,7 +16,7 @@ class AttendanceResource(private val attendanceService: AttendanceService) {
     // Check-in
     @POST
     @Path("/{empId}/checkin")
-    fun checkIn(@PathParam("empId") empId: Int, attendance: Attendance): Response {
+    fun checkIn(@PathParam("empId") empId: UUID, attendance: Attendance): Response {
         return try {
             val saved = attendanceService.checkIn(empId, attendance.checkIn)
             Response.status(Response.Status.CREATED).entity(saved).build()
@@ -29,7 +30,7 @@ class AttendanceResource(private val attendanceService: AttendanceService) {
     // Check-out
     @POST
     @Path("/{empId}/checkout")
-    fun checkOut(@PathParam("empId") empId: Int, attendance: Attendance): Response {
+    fun checkOut(@PathParam("empId") empId: UUID, attendance: Attendance): Response {
         return try {
             val saved = attendanceService.checkOut(empId, attendance.checkOut)
             Response.ok(saved).build()
@@ -43,7 +44,7 @@ class AttendanceResource(private val attendanceService: AttendanceService) {
     // Total working hours
     @GET
     @Path("/{empId}/hours")
-    fun getTotalWorkingHours(@PathParam("empId") empId: Int): Response {
+    fun getTotalWorkingHours(@PathParam("empId") empId: UUID): Response {
         val hours = attendanceService.getTotalWorkingHours(empId)
         return Response.ok(mapOf("empId" to empId, "totalHours" to hours)).build()
     }
@@ -52,7 +53,7 @@ class AttendanceResource(private val attendanceService: AttendanceService) {
     @GET
     @Path("/{empId}/hours-range")
     fun getWorkingHoursInRange(
-        @PathParam("empId") empId: Int,
+        @PathParam("empId") empId: UUID,
         @QueryParam("from") from: String,
         @QueryParam("to") to: String
     ): Response {
