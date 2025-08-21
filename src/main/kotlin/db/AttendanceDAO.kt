@@ -3,6 +3,8 @@ package db
 import model.Attendance
 import org.jdbi.v3.core.Jdbi
 import org.jdbi.v3.core.mapper.reflect.BeanMapper
+import java.time.LocalDate
+import java.time.LocalDateTime
 
 class AttendanceDAO(private val jdbi: Jdbi) {
 
@@ -10,67 +12,94 @@ class AttendanceDAO(private val jdbi: Jdbi) {
         jdbi.registerRowMapper(BeanMapper.factory(Attendance::class.java))
     }
 
-    fun insert(att: Attendance): Int {
+    fun insertCheckIn(att: Attendance): Int {
         return jdbi.withHandle<Int, Exception> { handle ->
             handle.createUpdate(
                 """
-                INSERT INTO attendance (emp_id, check_in, check_out)
-                VALUES (:empId, :checkIn, :checkOut)
+                INSERT INTO attendance (emp_id, check_in)
+                VALUES (:empId, :checkIn)
                 """
             )
-                .bindBean(att)
+                .bind("empId", att.empId)
+                .bind("checkIn", att.checkIn)
                 .executeAndReturnGeneratedKeys("attendance_id")
                 .mapTo(Int::class.java)
                 .one()
         }
     }
 
+    fun updateCheckOut(att: Attendance): Int {
+        return jdbi.withHandle<Int, Exception> { handle ->
+            handle.createUpdate(
+                """
+                UPDATE attendance
+                SET check_out = :checkOut
+                WHERE attendance_id = :attendanceId
+                """
+            )
+                .bind("checkOut", att.checkOut)
+                .bind("attendanceId", att.attendanceId)
+                .execute()
+        }
+    }
+
+    fun findLatestOpenAttendance(empId: Int): Attendance? {
+        return jdbi.withHandle<Attendance?, Exception> { handle ->
+            handle.createQuery(
+                """
+                SELECT attendance_id AS "attendanceId",
+                       emp_id AS "empId",
+                       check_in AS "checkIn",
+                       check_out AS "checkOut"
+                FROM attendance
+                WHERE emp_id = :empId AND check_out IS NULL
+                ORDER BY check_in DESC
+                LIMIT 1
+                """
+            )
+                .bind("empId", empId)
+                .mapTo(Attendance::class.java)
+                .findOne()
+                .orElse(null)
+        }
+    }
+
     fun findByEmployee(empId: Int): List<Attendance> {
         return jdbi.withHandle<List<Attendance>, Exception> { handle ->
-            handle.createQuery("SELECT * FROM attendance WHERE emp_id = :empId")
-                .bind("empId", empId)
-                .mapTo(Attendance::class.java)
-                .list()
-        }
-    }
-
-    fun findByDate(date: String): List<Attendance> {
-        return jdbi.withHandle<List<Attendance>, Exception> { handle ->
-            handle.createQuery("SELECT * FROM attendance WHERE DATE(check_in) = :date")
-                .bind("date", date)
-                .mapTo(Attendance::class.java)
-                .list()
-        }
-    }
-
-    fun findByManager(manager: String): List<Attendance> {
-        return jdbi.withHandle<List<Attendance>, Exception> { handle ->
             handle.createQuery(
                 """
-                SELECT a.* 
-                FROM attendance a
-                JOIN employees e ON a.emp_id = e.emp_id
-                WHERE e.reporting_to = :manager
-                """
-            )
-                .bind("manager", manager)
-                .mapTo(Attendance::class.java)
-                .list()
-        }
-    }
-
-    // Optional: calculate working hours for an attendance record
-    fun getWorkingHours(empId: Int): List<Pair<Int, Double>> {
-        return jdbi.withHandle<List<Pair<Int, Double>>, Exception> { handle ->
-            handle.createQuery(
-                """
-                SELECT attendance_id, EXTRACT(EPOCH FROM (check_out - check_in))/3600 AS hours
+                SELECT attendance_id AS "attendanceId",
+                       emp_id AS "empId",
+                       check_in AS "checkIn",
+                       check_out AS "checkOut"
                 FROM attendance
-                WHERE emp_id = :empId AND check_out IS NOT NULL
+                WHERE emp_id = :empId
                 """
             )
                 .bind("empId", empId)
-                .map { rs, _ -> rs.getInt("attendance_id") to rs.getDouble("hours") }
+                .mapTo(Attendance::class.java)
+                .list()
+        }
+    }
+
+    fun findByEmployeeInRange(empId: Int, from: LocalDate, to: LocalDate): List<Attendance> {
+        return jdbi.withHandle<List<Attendance>, Exception> { handle ->
+            handle.createQuery(
+                """
+                SELECT attendance_id AS "attendanceId",
+                       emp_id AS "empId",
+                       check_in AS "checkIn",
+                       check_out AS "checkOut"
+                FROM attendance
+                WHERE emp_id = :empId 
+                  AND DATE(check_in) >= :fromDate
+                  AND DATE(check_in) <= :toDate
+                """
+            )
+                .bind("empId", empId)
+                .bind("fromDate", from)
+                .bind("toDate", to)
+                .mapTo(Attendance::class.java)
                 .list()
         }
     }

@@ -1,9 +1,10 @@
 package resource
 
-import db.AttendanceDAO
-import db.EmployeeDAO
+import org.slf4j.LoggerFactory
 import model.Attendance
 import model.Employee
+import service.EmployeeService
+import java.time.LocalDate
 import javax.ws.rs.*
 import javax.ws.rs.core.MediaType
 import javax.ws.rs.core.Response
@@ -11,85 +12,101 @@ import javax.ws.rs.core.Response
 @Path("/employees")
 @Produces(MediaType.APPLICATION_JSON)
 @Consumes(MediaType.APPLICATION_JSON)
-class EmployeeResource(
-    private val employeeDao: EmployeeDAO,
-    private val attendanceDao: AttendanceDAO
-) {
+class EmployeeResource(private val employeeService: EmployeeService) {
 
+    private val logger = LoggerFactory.getLogger(EmployeeResource::class.java)
+    // Employee APIs
     @POST
     fun createEmployee(emp: Employee): Response {
-        val id = employeeDao.insert(emp)
-        val created = employeeDao.findById(id)
-        return Response.status(Response.Status.CREATED).entity(created).build()
+        logger.trace("Entering createEmployee with employee={}", emp)
+        return try {
+            val created = employeeService.createEmployee(emp)
+            logger.info("Employee created successfully, id={}", created.empId)
+            Response.status(Response.Status.CREATED).entity(created).build()
+        } catch (e: IllegalArgumentException) {
+            logger.warn("Validation failed while creating employee: {}", e.message)
+            Response.status(Response.Status.BAD_REQUEST).entity(mapOf("error" to e.message)).build()
+        } catch (e: Exception) {
+            logger.error("Unexpected error while creating employee", e)
+            Response.serverError().entity(mapOf("error" to "Internal server error")).build()
+        }.also {
+            logger.trace("Exiting createEmployee")
+        }
     }
 
     @GET
     @Path("/{id}")
     fun getEmployee(@PathParam("id") id: Int): Response {
-        val emp = employeeDao.findById(id)
+        val emp = employeeService.getEmployee(id)
         return if (emp != null) Response.ok(emp).build()
         else Response.status(Response.Status.NOT_FOUND).build()
     }
 
     @GET
-    fun listEmployees(): List<Employee> = employeeDao.listAll()
+    fun listEmployees(): List<Employee> = employeeService.listEmployees()
 
     @DELETE
     @Path("/{id}")
     fun deleteEmployee(@PathParam("id") id: Int): Response {
-        return if (employeeDao.delete(id)) Response.noContent().build()
+        return if (employeeService.deleteEmployee(id)) Response.noContent().build()
         else Response.status(Response.Status.NOT_FOUND).build()
     }
 
-    @GET
-    @Path("/{id}/with-attendance") // Jersey path patterns must be unique per HTTP method (GET, POST, etc.) to avoid ambiguity.
-    fun getEmployeeWithAttendance(@PathParam("id") id: Int): Response {
-        val emp = employeeDao.findById(id)
-        return if (emp != null) {
-            val attendanceList = attendanceDao.findByEmployee(id)
-            val result = mapOf(
-                "employee" to emp,
-                "attendance" to attendanceList
-            )
-            Response.ok(result).build()
-        } else {
-            Response.status(Response.Status.NOT_FOUND).build()
+    // Attendance APIs
+    // 1. Check-in
+    @POST
+    @Path("/{id}/attendance/checkin")
+    fun checkIn(@PathParam("id") empId: Int, attendance: Attendance): Response {
+        return try {
+            val saved = employeeService.checkIn(empId, attendance.checkIn)
+            Response.status(Response.Status.CREATED).entity(saved).build()
+        } catch (e: IllegalArgumentException) {
+            Response.status(Response.Status.BAD_REQUEST).entity(mapOf("error" to e.message)).build()
         }
     }
 
-    //  Attendance
-
+    // 2. Check-out
     @POST
-    @Path("/{id}/attendance")
-    fun addAttendance(@PathParam("id") empId: Int, att: Attendance): Response {
-        att.empId = empId // assign that passed emp_id to this attendance's id to connect this table
-        val id = attendanceDao.insert(att)
-        return Response.status(Response.Status.CREATED).entity(att).build()
+    @Path("/{id}/attendance/checkout")
+    fun checkOut(@PathParam("id") empId: Int, attendance: Attendance): Response {
+        return try {
+            val saved = employeeService.checkOut(empId, attendance.checkOut)
+            Response.ok(saved).build()
+        } catch (e: IllegalArgumentException) {
+            Response.status(Response.Status.BAD_REQUEST).entity(mapOf("error" to e.message)).build()
+        }
     }
 
-    @GET
-    @Path("/{id}/attendance")
-    fun getAttendanceByEmployee(@PathParam("id") empId: Int): List<Attendance> {
-        return attendanceDao.findByEmployee(empId)
-    }
-
-    @GET
-    @Path("/attendance/date/{date}")
-    fun getAttendanceByDate(@PathParam("date") date: String): List<Attendance> {
-        return attendanceDao.findByDate(date)
-    }
-
-    @GET
-    @Path("/attendance/manager/{manager}")
-    fun getAttendanceByManager(@PathParam("manager") manager: String): List<Attendance> {
-        return attendanceDao.findByManager(manager)
-    }
-
+    // 3. Total working hours (all time)
     @GET
     @Path("/{id}/attendance/hours")
-    fun getWorkingHours(@PathParam("id") empId: Int): List<Map<String, Any>> {
-        return attendanceDao.getWorkingHours(empId).map { (attId, hours) ->
-            mapOf("attendanceId" to attId, "workingHours" to hours)
+    fun getTotalWorkingHours(@PathParam("id") empId: Int): Response {
+        val hours = employeeService.getTotalWorkingHours(empId)
+        return Response.ok(mapOf("empId" to empId, "totalHours" to hours)).build()
+    }
+
+    // 4. Summarize working hours from -> to
+    @GET
+    @Path("/{id}/attendance/hours-range")
+    fun getWorkingHoursInRange(
+        @PathParam("id") empId: Int,
+        @QueryParam("from") from: String,
+        @QueryParam("to") to: String
+    ): Response {
+        return try {
+            val fromDate = LocalDate.parse(from)
+            val toDate = LocalDate.parse(to)
+            val hours = employeeService.getWorkingHoursInRange(empId, fromDate, toDate)
+            Response.ok(
+                mapOf(
+                    "empId" to empId,
+                    "from" to from,
+                    "to" to to,
+                    "totalHours" to hours
+                )
+            ).build()
+        } catch (e: Exception) {
+            Response.status(Response.Status.BAD_REQUEST).entity(mapOf("error" to e.message)).build()
         }
     }
 }

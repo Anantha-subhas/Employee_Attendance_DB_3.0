@@ -5,6 +5,12 @@ server:
   adminConnectors:
     - type: http
       port: 9091
+logging:
+  level: INFO
+  loggers:
+    "db.EmployeeDAO": DEBUG
+    "service.EmployeeService": INFO
+    "resource.EmployeeResource": TRACE
 
 database:
   driverClass: org.postgresql.Driver

@@ -2,6 +2,7 @@ package model
 
 import java.time.LocalDateTime
 
+// smart cast error
 data class Attendance(
     var empId: Int = 0,
     var checkIn: LocalDateTime = LocalDateTime.now(),
