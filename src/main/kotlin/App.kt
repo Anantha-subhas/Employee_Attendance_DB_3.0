@@ -6,7 +6,9 @@ import io.dropwizard.setup.Bootstrap
 import io.dropwizard.setup.Environment
 import org.jdbi.v3.core.Jdbi
 import resource.EmployeeResource
+import resource.AttendanceResource
 import service.EmployeeService
+import service.AttendanceService
 import com.fasterxml.jackson.module.kotlin.KotlinModule
 import org.slf4j.LoggerFactory
 import org.slf4j.bridge.SLF4JBridgeHandler
@@ -20,7 +22,6 @@ class App : Application<AppConfig>() {
         // Redirect java.util.logging (JUL) to SLF4J
         LogManager.getLogManager().reset()
         SLF4JBridgeHandler.install()
-
         logger.info("Application initialization complete")
     }
 
@@ -39,13 +40,15 @@ class App : Application<AppConfig>() {
         val attendanceDao = AttendanceDAO(jdbi)
         logger.debug("DAOs initialized: EmployeeDAO, AttendanceDAO")
 
-        // Create Service
-        val employeeService = EmployeeService(employeeDao, attendanceDao)
-        logger.debug("EmployeeService created")
+        // Create Services
+        val employeeService = EmployeeService(employeeDao)
+        val attendanceService = AttendanceService(employeeDao, attendanceDao)
+        logger.debug("EmployeeService and AttendanceService created")
 
-        // Register REST resources with Service layer
+        // Register REST resources
         env.jersey().register(EmployeeResource(employeeService))
-        logger.info("EmployeeResource registered with Jersey")
+        env.jersey().register(AttendanceResource(attendanceService))
+        logger.info("EmployeeResource and AttendanceResource registered with Jersey")
     }
 }
 
