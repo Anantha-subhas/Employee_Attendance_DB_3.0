@@ -127,6 +127,4 @@ CREATE TABLE attendance (
 
 ---
 
-If you want, I can **draw a complete visual flow diagram** showing the **REST endpoint → service → DAO → DB → back** workflow. It makes it super clear.
 
-Do you want me to do that?
